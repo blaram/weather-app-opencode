@@ -1,1 +1,277 @@
-console.log("Hello via Bun!");
+import {
+  addCity,
+  getDefaultCity,
+  hasCity,
+  loadConfig,
+  removeCity,
+  saveConfig,
+  setDefaultCity,
+  setUnit,
+  type City,
+  type Config,
+  type Unit,
+} from "./src/config.ts";
+import { geocodeCity, getTemperature, WeatherError } from "./src/weather.ts";
+import {
+  ask,
+  cityLabel,
+  confirm,
+  formatTemperature,
+  InputClosed,
+  pause,
+  renderCityList,
+  renderMenu,
+  selectCity,
+  showError,
+  showWarning,
+  unitSymbol,
+} from "./src/ui.ts";
+
+async function persist(config: Config): Promise<void> {
+  try {
+    await saveConfig(config);
+  } catch {
+    showError(
+      "No se pudo guardar la configuración. Revisa los permisos del archivo.",
+    );
+  }
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof WeatherError) return error.message;
+
+  return "Ocurrió un error inesperado. Intenta de nuevo.";
+}
+
+async function fetchAndShow(city: City, unit: Unit): Promise<void> {
+  console.log(`\n  Consultando el clima de ${city.name}...`);
+
+  try {
+    const temperature = await getTemperature(city, unit);
+    console.log(
+      `\n  ${cityLabel(city)} — ${formatTemperature(temperature, unit)}`,
+    );
+  } catch (error) {
+    showError(errorMessage(error));
+  }
+}
+
+async function showDefaultWeather(config: Config): Promise<void> {
+  const city = getDefaultCity(config);
+
+  if (!city) {
+    console.log(
+      "\n  No hay una ciudad default. Usa la opción 3 para agregar una.",
+    );
+    return;
+  }
+
+  await fetchAndShow(city, config.unit);
+}
+
+async function showAllWeather(config: Config): Promise<void> {
+  if (config.cities.length === 0) {
+    console.log(
+      "\n  No tienes ciudades guardadas. Usa la opción 3 para agregar una.",
+    );
+    return;
+  }
+
+  console.log(
+    `\n  Consultando el clima de ${config.cities.length} ciudad(es)...`,
+  );
+
+  const results = await Promise.allSettled(
+    config.cities.map((city) => getTemperature(city, config.unit)),
+  );
+
+  console.log("");
+
+  results.forEach((result, index) => {
+    const city = config.cities[index];
+    if (!city) return;
+
+    const marker = city.id === config.defaultCityId ? " (default)" : "";
+
+    if (result.status === "fulfilled") {
+      console.log(
+        `  ${cityLabel(city)}${marker} — ${formatTemperature(result.value, config.unit)}`,
+      );
+    } else {
+      console.log(
+        `  ${cityLabel(city)}${marker} — Error: ${errorMessage(result.reason)}`,
+      );
+    }
+  });
+}
+
+async function addCityFlow(config: Config): Promise<Config> {
+  const name = await ask("\n  Nombre de la ciudad (0 para volver): ");
+  if (name === "" || name === "0") return config;
+
+  console.log(`\n  Buscando «${name}»...`);
+
+  let city: City;
+  try {
+    city = await geocodeCity(name);
+  } catch (error) {
+    showError(errorMessage(error));
+    return config;
+  }
+
+  if (hasCity(config, city)) {
+    console.log(`\n  ${cityLabel(city)} ya está en tu lista.`);
+    return config;
+  }
+
+  console.log(`\n  Encontrada: ${cityLabel(city)}`);
+  console.log(`  Coordenadas: ${city.latitude}, ${city.longitude}`);
+
+  if (!(await confirm("  ¿Agregar a tu lista? (s/n): "))) {
+    console.log("\n  No se agregó la ciudad.");
+    return config;
+  }
+
+  const hadNoDefault = config.defaultCityId === null;
+  const updated = addCity(config, city);
+  await persist(updated);
+
+  console.log(`\n  ${city.name} se agregó a tu lista.`);
+  if (hadNoDefault) {
+    console.log("  También se estableció como ciudad default.");
+  }
+
+  return updated;
+}
+
+async function removeCityFlow(config: Config): Promise<Config> {
+  if (config.cities.length === 0) {
+    console.log(
+      "\n  No tienes ciudades guardadas. Usa la opción 3 para agregar una.",
+    );
+    return config;
+  }
+
+  console.log(`\n  Ciudades guardadas:\n${renderCityList(config)}`);
+
+  const city = await selectCity(config.cities);
+  if (!city) return config;
+
+  if (!(await confirm(`  ¿Eliminar ${cityLabel(city)}? (s/n): `))) {
+    console.log("\n  No se eliminó la ciudad.");
+    return config;
+  }
+
+  const updated = removeCity(config, city.id);
+  await persist(updated);
+
+  console.log(`\n  ${city.name} se eliminó de tu lista.`);
+  if (updated.defaultCityId === null && config.defaultCityId === city.id) {
+    console.log(
+      "  No tienes una ciudad default. Usa la opción 5 para establecer una.",
+    );
+  }
+
+  return updated;
+}
+
+async function setDefaultCityFlow(config: Config): Promise<Config> {
+  if (config.cities.length === 0) {
+    console.log(
+      "\n  No tienes ciudades guardadas. Usa la opción 3 para agregar una.",
+    );
+    return config;
+  }
+
+  console.log(`\n  Ciudades guardadas:\n${renderCityList(config)}`);
+
+  const city = await selectCity(config.cities);
+  if (!city) return config;
+
+  const updated = setDefaultCity(config, city.id);
+  await persist(updated);
+
+  console.log(`\n  ${city.name} es ahora tu ciudad default.`);
+
+  return updated;
+}
+
+async function settingsFlow(config: Config): Promise<Config> {
+  console.log(`\n  Unidad actual: ${unitSymbol(config.unit)}`);
+  console.log("  1. Celsius (°C)");
+  console.log("  2. Fahrenheit (°F)");
+  console.log("  0. Volver");
+
+  const option = await ask("  Selecciona una opción: ");
+  if (option === "" || option === "0") return config;
+
+  let unit: Unit | null = null;
+
+  if (option === "1") {
+    unit = "celsius";
+  } else if (option === "2") {
+    unit = "fahrenheit";
+  } else {
+    console.log("\n  Opción inválida.");
+    return config;
+  }
+
+  const updated = setUnit(config, unit);
+  await persist(updated);
+
+  console.log(`\n  Unidad actualizada a ${unitSymbol(unit)}.`);
+
+  return updated;
+}
+
+async function main(): Promise<void> {
+  const { config: loadedConfig, warning } = await loadConfig();
+  let config: Config = loadedConfig;
+
+  console.log("\n  Bienvenido a Weather CLI.");
+  if (warning) showWarning(warning);
+
+  while (true) {
+    console.log(`\n${renderMenu(config)}`);
+
+    const option = await ask("  Selecciona una opción: ");
+
+    switch (option) {
+      case "1":
+        await showDefaultWeather(config);
+        break;
+      case "2":
+        await showAllWeather(config);
+        break;
+      case "3":
+        config = await addCityFlow(config);
+        break;
+      case "4":
+        config = await removeCityFlow(config);
+        break;
+      case "5":
+        config = await setDefaultCityFlow(config);
+        break;
+      case "8":
+        config = await settingsFlow(config);
+        break;
+      case "9":
+        console.log("\n  ¡Hasta luego!\n");
+        return;
+      default:
+        console.log("\n  Opción inválida. Elige una opción del menú.");
+    }
+
+    await pause();
+  }
+}
+
+main().catch((error: unknown) => {
+  if (error instanceof InputClosed) {
+    console.log("\n\n  ¡Hasta luego!\n");
+    process.exit(0);
+  }
+
+  console.error("\n  Error inesperado:", error);
+  process.exit(1);
+});
