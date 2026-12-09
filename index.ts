@@ -11,6 +11,7 @@ import {
   type Config,
   type Unit,
 } from "./src/config.ts";
+import { color } from "./src/colors.ts";
 import { geocodeCity, getTemperature, WeatherError } from "./src/weather.ts";
 import {
   ask,
@@ -23,6 +24,7 @@ import {
   renderMenu,
   selectCity,
   showError,
+  showSuccess,
   showWarning,
   unitSymbol,
 } from "./src/ui.ts";
@@ -49,7 +51,7 @@ async function fetchAndShow(city: City, unit: Unit): Promise<void> {
   try {
     const temperature = await getTemperature(city, unit);
     console.log(
-      `\n  ${cityLabel(city)} — ${formatTemperature(temperature, unit)}`,
+      `\n  ${cityLabel(city)} — ${color.yellow(formatTemperature(temperature, unit))}`,
     );
   } catch (error) {
     showError(errorMessage(error));
@@ -95,11 +97,11 @@ async function showAllWeather(config: Config): Promise<void> {
 
     if (result.status === "fulfilled") {
       console.log(
-        `  ${cityLabel(city)}${marker} — ${formatTemperature(result.value, config.unit)}`,
+        `  ${cityLabel(city)}${marker} — ${color.yellow(formatTemperature(result.value, config.unit))}`,
       );
     } else {
       console.log(
-        `  ${cityLabel(city)}${marker} — Error: ${errorMessage(result.reason)}`,
+        `  ${cityLabel(city)}${marker} — ${color.red(`Error: ${errorMessage(result.reason)}`)}`,
       );
     }
   });
@@ -136,7 +138,7 @@ async function addCityFlow(config: Config): Promise<Config> {
   const updated = addCity(config, city);
   await persist(updated);
 
-  console.log(`\n  ${city.name} se agregó a tu lista.`);
+  showSuccess(`${city.name} se agregó a tu lista.`);
   if (hadNoDefault) {
     console.log("  También se estableció como ciudad default.");
   }
@@ -165,7 +167,7 @@ async function removeCityFlow(config: Config): Promise<Config> {
   const updated = removeCity(config, city.id);
   await persist(updated);
 
-  console.log(`\n  ${city.name} se eliminó de tu lista.`);
+  showSuccess(`${city.name} se eliminó de tu lista.`);
   if (updated.defaultCityId === null && config.defaultCityId === city.id) {
     console.log(
       "  No tienes una ciudad default. Usa la opción 5 para establecer una.",
@@ -191,7 +193,7 @@ async function setDefaultCityFlow(config: Config): Promise<Config> {
   const updated = setDefaultCity(config, city.id);
   await persist(updated);
 
-  console.log(`\n  ${city.name} es ahora tu ciudad default.`);
+  showSuccess(`${city.name} es ahora tu ciudad default.`);
 
   return updated;
 }
@@ -212,14 +214,14 @@ async function settingsFlow(config: Config): Promise<Config> {
   } else if (option === "2") {
     unit = "fahrenheit";
   } else {
-    console.log("\n  Opción inválida.");
+    showError("Opción inválida.");
     return config;
   }
 
   const updated = setUnit(config, unit);
   await persist(updated);
 
-  console.log(`\n  Unidad actualizada a ${unitSymbol(unit)}.`);
+  showSuccess(`Unidad actualizada a ${unitSymbol(unit)}.`);
 
   return updated;
 }
@@ -259,7 +261,7 @@ async function main(): Promise<void> {
         console.log("\n  ¡Hasta luego!\n");
         return;
       default:
-        console.log("\n  Opción inválida. Elige una opción del menú.");
+        showError("Opción inválida. Elige una opción del menú.");
     }
 
     await pause();

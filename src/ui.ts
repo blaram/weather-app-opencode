@@ -1,5 +1,6 @@
 import { createInterface } from "node:readline";
 
+import { color } from "./colors.ts";
 import type { City, Config, Unit } from "./config.ts";
 
 const MENU_WIDTH = 40;
@@ -41,7 +42,7 @@ export function cityLabel(city: City): string {
 }
 
 export function renderMenu(config: Config): string {
-  const line = "═".repeat(MENU_WIDTH);
+  const line = color.cyan("═".repeat(MENU_WIDTH));
   const title = "WEATHER CLI";
   const leftPadding = Math.floor((MENU_WIDTH - title.length) / 2);
   const rightPadding = MENU_WIDTH - title.length - leftPadding;
@@ -58,9 +59,9 @@ export function renderMenu(config: Config): string {
 
   return [
     line,
-    `${" ".repeat(leftPadding)}${title}${" ".repeat(rightPadding)}`,
+    `${" ".repeat(leftPadding)}${color.cyan(title)}${" ".repeat(rightPadding)}`,
     line,
-    ...options.map((option) => `  ${option}`),
+    ...options.map((option) => `  ${color.cyan(option)}`),
     line,
   ].join("\n");
 }
@@ -69,13 +70,13 @@ export function renderCityList(config: Config): string {
   return config.cities
     .map((city, index) => {
       const marker = city.id === config.defaultCityId ? " (default)" : "";
-      return `  ${index + 1}. ${cityLabel(city)}${marker}`;
+      return `  ${color.cyan(`${index + 1}.`)} ${cityLabel(city)}${marker}`;
     })
     .join("\n");
 }
 
 export async function ask(question: string): Promise<string> {
-  process.stdout.write(question);
+  process.stdout.write(color.cyan(question));
 
   const line = await lines.next();
   if (line.done) {
@@ -100,7 +101,7 @@ export async function selectCity(
 
   const index = Number(answer);
   if (!Number.isInteger(index) || index < 1 || index > cities.length) {
-    console.log("\n  Número inválido.");
+    showError("Número inválido.");
     return null;
   }
 
@@ -112,9 +113,13 @@ export async function pause(): Promise<void> {
 }
 
 export function showError(message: string): void {
-  console.log(`\n  ✖ ${message}`);
+  console.log(`\n  ${color.red(`✖ ${message}`)}`);
 }
 
 export function showWarning(message: string): void {
-  console.log(`\n  Aviso: ${message}`);
+  console.log(`\n  ${color.yellow(`Aviso: ${message}`)}`);
+}
+
+export function showSuccess(message: string): void {
+  console.log(`\n  ${color.green(`✔ ${message}`)}`);
 }
