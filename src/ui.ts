@@ -75,6 +75,26 @@ export function renderCityList(config: Config): string {
     .join("\n");
 }
 
+export function renderCityOptions(cities: City[]): string {
+  const labels = cities.map((city) => cityLabel(city));
+  const counts = new Map<string, number>();
+
+  for (const label of labels) {
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+
+  return cities
+    .map((city, index) => {
+      const label = cityLabel(city);
+      const detail =
+        (counts.get(label) ?? 0) > 1
+          ? ` (${city.latitude}, ${city.longitude})`
+          : "";
+      return `  ${color.cyan(`${index + 1}.`)} ${label}${detail}`;
+    })
+    .join("\n");
+}
+
 export async function ask(question: string): Promise<string> {
   process.stdout.write(color.cyan(question));
 

@@ -12,7 +12,7 @@ import {
   type Unit,
 } from "./src/config.ts";
 import { color } from "./src/colors.ts";
-import { geocodeCity, getTemperature, WeatherError } from "./src/weather.ts";
+import { getTemperature, searchCities, WeatherError } from "./src/weather.ts";
 import {
   ask,
   cityLabel,
@@ -21,6 +21,7 @@ import {
   InputClosed,
   pause,
   renderCityList,
+  renderCityOptions,
   renderMenu,
   selectCity,
   showError,
@@ -113,13 +114,23 @@ async function addCityFlow(config: Config): Promise<Config> {
 
   console.log(`\n  Buscando «${name}»...`);
 
-  let city: City;
+  let candidates: City[];
   try {
-    city = await geocodeCity(name);
+    candidates = await searchCities(name);
   } catch (error) {
     showError(errorMessage(error));
     return config;
   }
+
+  let city: City | null = candidates[0] ?? null;
+
+  if (candidates.length > 1) {
+    console.log("\n  Se encontraron varias ciudades:\n");
+    console.log(renderCityOptions(candidates));
+    city = await selectCity(candidates, "  Número de ciudad (0 para volver): ");
+  }
+
+  if (!city) return config;
 
   if (hasCity(config, city)) {
     console.log(`\n  ${cityLabel(city)} ya está en tu lista.`);

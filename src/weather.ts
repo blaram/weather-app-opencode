@@ -36,28 +36,38 @@ async function fetchJson(url: URL): Promise<unknown> {
   }
 }
 
-function firstGeocodingResult(data: unknown): City | null {
-  if (!isRecord(data) || !Array.isArray(data.results)) return null;
+function geocodingResults(data: unknown): City[] {
+  if (!isRecord(data) || !Array.isArray(data.results)) return [];
 
-  const first: unknown = data.results[0];
-  return parseCity(first);
+  const cities: City[] = [];
+  const seenIds = new Set<number>();
+
+  for (const entry of data.results) {
+    const city = parseCity(entry);
+    if (!city || seenIds.has(city.id)) continue;
+
+    seenIds.add(city.id);
+    cities.push(city);
+  }
+
+  return cities;
 }
 
-export async function geocodeCity(name: string): Promise<City> {
+export async function searchCities(name: string, count = 5): Promise<City[]> {
   const url = new URL(GEOCODING_URL);
   url.searchParams.set("name", name);
-  url.searchParams.set("count", "1");
+  url.searchParams.set("count", String(count));
   url.searchParams.set("language", "es");
   url.searchParams.set("format", "json");
 
   const data = await fetchJson(url);
-  const city = firstGeocodingResult(data);
+  const cities = geocodingResults(data);
 
-  if (!city) {
+  if (cities.length === 0) {
     throw new WeatherError(`No se encontró la ciudad «${name}».`);
   }
 
-  return city;
+  return cities;
 }
 
 function currentTemperature(data: unknown): number | null {
