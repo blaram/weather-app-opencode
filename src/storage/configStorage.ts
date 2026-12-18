@@ -2,26 +2,10 @@ import { mkdir, rename } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-export type Unit = "celsius" | "fahrenheit";
-
-export type City = {
-  id: number;
-  name: string;
-  country?: string;
-  admin1?: string;
-  latitude: number;
-  longitude: number;
-};
-
-export type Config = {
-  version: 1;
-  unit: Unit;
-  defaultCityId: number | null;
-  cities: City[];
-};
-
-const CONFIG_DIR = "weather-cli";
-const CONFIG_FILE = "config.json";
+import { parseCity } from "../api/geocoding.ts";
+import type { City } from "../types/City.ts";
+import type { Config } from "../types/Config.ts";
+import { CONFIG_DIR, CONFIG_FILE } from "../utils/constants.ts";
 
 export function defaultConfig(): Config {
   return {
@@ -44,34 +28,6 @@ export function configPath(): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
-}
-
-export function parseCity(value: unknown): City | null {
-  if (!isRecord(value)) return null;
-
-  const { id, name, latitude, longitude } = value;
-
-  if (typeof id !== "number" || !Number.isFinite(id)) return null;
-  if (typeof name !== "string" || name.trim().length === 0) return null;
-  if (typeof latitude !== "number" || !Number.isFinite(latitude)) return null;
-  if (typeof longitude !== "number" || !Number.isFinite(longitude)) return null;
-
-  const city: City = {
-    id,
-    name: name.trim(),
-    latitude,
-    longitude,
-  };
-
-  if (typeof value.country === "string" && value.country.trim().length > 0) {
-    city.country = value.country.trim();
-  }
-
-  if (typeof value.admin1 === "string" && value.admin1.trim().length > 0) {
-    city.admin1 = value.admin1.trim();
-  }
-
-  return city;
 }
 
 export function normalizeConfig(value: unknown): Config {
@@ -130,45 +86,6 @@ export async function saveConfig(config: Config, path = configPath()): Promise<v
   const temporaryPath = `${path}.tmp`;
   await Bun.write(temporaryPath, `${JSON.stringify(config, null, 2)}\n`);
   await rename(temporaryPath, path);
-}
-
-export function hasCity(config: Config, city: City): boolean {
-  return config.cities.some(
-    (saved) =>
-      saved.id === city.id ||
-      (saved.latitude === city.latitude && saved.longitude === city.longitude),
-  );
-}
-
-export function addCity(config: Config, city: City): Config {
-  if (hasCity(config, city)) return config;
-
-  return {
-    ...config,
-    cities: [...config.cities, city],
-    defaultCityId: config.defaultCityId ?? city.id,
-  };
-}
-
-export function removeCity(config: Config, id: number): Config {
-  const cities = config.cities.filter((city) => city.id !== id);
-  if (cities.length === config.cities.length) return config;
-
-  return {
-    ...config,
-    cities,
-    defaultCityId: config.defaultCityId === id ? null : config.defaultCityId,
-  };
-}
-
-export function setDefaultCity(config: Config, id: number): Config {
-  if (!config.cities.some((city) => city.id === id)) return config;
-
-  return { ...config, defaultCityId: id };
-}
-
-export function setUnit(config: Config, unit: Unit): Config {
-  return { ...config, unit };
 }
 
 export function getDefaultCity(config: Config): City | null {

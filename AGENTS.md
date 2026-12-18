@@ -5,11 +5,11 @@ Weather CLI with a Spanish-language UI, built with Bun and OpenMeteo. The app is
 ## Commands
 
 - Install: `bun install`
-- Run: `bun run start` (or `bun index.ts`)
-- Dev: `bun run dev` (`bun index.ts --watch`)
-- Typecheck: `bun check` — there is no `typecheck` script; `bun check` uses `tsconfig.json` (Bun's built-in checker, not `tsc --noEmit`)
+- Run: `bun run start` (or `bun run src/index.ts`)
+- Dev: `bun run dev` (`bun run src/index.ts --watch`)
+- Typecheck: `bun check` (or `bun run check`) — uses `tsconfig.json` (Bun's built-in checker, not `tsc --noEmit`)
 - Tests: `bun test` (no test files exist yet)
-- Standalone binary: `bun run build` → `./weather` (already compiled at the repo root); manual equivalent is `bun build --compile index.ts --outfile weather`
+- Standalone binary: `bun run build` → `./weather` (already compiled at the repo root); manual equivalent is `bun build --compile src/index.ts --outfile weather`
 
 Use Bun only: no `npm`/`npx`/`node`/`ts-node`/`jest`/`vitest`. `bun-instructions.md` holds the full Bun defaults (native APIs, `bun:test`, etc.); follow it.
 
@@ -36,9 +36,9 @@ Notes:
 
 ## Scope notes
 
-- Menu features: current weather for default city, current weather for all saved cities, search/add city, delete city, set default city, 7-day forecast (default city or all cities), settings (°C/°F), exit. The main menu is a registry of actions in `src/menu.ts`; adding an option means one entry there (no switch to update).
-- `src/errors.ts` defines `AppError`; `WeatherError` extends it so all user-facing failures keep their Spanish message through `errorMessage()` in `index.ts`.
-- Saved cities and the default city survive restarts: `src/config.ts` writes them to `$XDG_CONFIG_HOME` (default `~/.config`)/`weather-cli/config.json` using an atomic temp-file + rename. Corrupt/unreadable config falls back to defaults with a warning.
-- UI uses colors (cyan menu/prompts, yellow temperatures, green success, red errors) with `NO_COLOR`/`FORCE_COLOR`/non-TTY handling in `src/colors.ts`.
+- Menu features: current weather for default city, current weather for all saved cities, search/add city, delete city, set default city, 7-day forecast (default city or all cities), settings (°C/°F), exit. The main menu is a registry of actions in `src/presentation/menu.ts` registered from `src/index.ts`; adding an option means one entry there (no switch to update).
+- `src/utils/errors.ts` defines `AppError` and `errorMessage()`; `WeatherError` extends it so all user-facing failures keep their Spanish message.
+- Saved cities and the default city survive restarts: `src/storage/configStorage.ts` writes them to `$XDG_CONFIG_HOME` (default `~/.config`)/`weather-cli/config.json` using an atomic temp-file + rename. Corrupt/unreadable config falls back to defaults with a warning.
+- UI uses colors (cyan menu/prompts, yellow temperatures, green success, red errors) with `NO_COLOR`/`FORCE_COLOR`/non-TTY handling in `src/utils/colors.ts`.
 - Async operations show a spinner in TTY terminals (static message otherwise), including progress when fetching weather/forecast for all cities.
 - Input is closed cleanly on exit/EOF (`InputClosed`) to avoid leaving the terminal hanging.

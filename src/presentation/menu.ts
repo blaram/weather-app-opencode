@@ -1,15 +1,9 @@
-import type { Config } from "./config.ts";
-import { ask, showError, unitSymbol } from "./ui.ts";
-import { color } from "./colors.ts";
-
-const MENU_WIDTH = 40;
-
-export type MenuAction = {
-  key: string;
-  label: string | ((config: Config) => string);
-  run: (config: Config) => Promise<Config | void>;
-  exit?: true;
-};
+import type { Config } from "../types/Config.ts";
+import type { MenuAction } from "../types/MenuOption.ts";
+import { color } from "../utils/colors.ts";
+import { MENU_WIDTH } from "../utils/constants.ts";
+import { ask } from "./input.ts";
+import { showError } from "./output.ts";
 
 export function defineActions(actions: MenuAction[]): MenuAction[] {
   const seen = new Set<string>();
@@ -64,4 +58,13 @@ export async function selectAction(
   }
 
   return action;
+}
+
+export function renderForecastMenu(config: Config): string {
+  return [
+    "\n  Pronóstico de 7 días",
+    "  1. Ciudad default",
+    `  2. Todas las ciudades (${config.cities.length})`,
+    "  0. Volver",
+  ].join("\n");
 }
