@@ -16,6 +16,7 @@ import { getTemperature, searchCities, WeatherError } from "./src/weather.ts";
 import {
   ask,
   cityLabel,
+  closeInput,
   confirm,
   formatTemperature,
   InputClosed,
@@ -244,42 +245,48 @@ async function main(): Promise<void> {
   console.log("\n  Bienvenido a Weather CLI.");
   if (warning) showWarning(warning);
 
-  while (true) {
-    console.log(`\n${renderMenu(config)}`);
+  try {
+    while (true) {
+      console.log(`\n${renderMenu(config)}`);
 
-    const option = await ask("  Selecciona una opción: ");
+      const option = await ask("  Selecciona una opción: ");
 
-    switch (option) {
-      case "1":
-        await showDefaultWeather(config);
-        break;
-      case "2":
-        await showAllWeather(config);
-        break;
-      case "3":
-        config = await addCityFlow(config);
-        break;
-      case "4":
-        config = await removeCityFlow(config);
-        break;
-      case "5":
-        config = await setDefaultCityFlow(config);
-        break;
-      case "8":
-        config = await settingsFlow(config);
-        break;
-      case "9":
-        console.log("\n  ¡Hasta luego!\n");
-        return;
-      default:
-        showError("Opción inválida. Elige una opción del menú.");
+      switch (option) {
+        case "1":
+          await showDefaultWeather(config);
+          break;
+        case "2":
+          await showAllWeather(config);
+          break;
+        case "3":
+          config = await addCityFlow(config);
+          break;
+        case "4":
+          config = await removeCityFlow(config);
+          break;
+        case "5":
+          config = await setDefaultCityFlow(config);
+          break;
+        case "8":
+          config = await settingsFlow(config);
+          break;
+        case "9":
+          console.log("\n  ¡Hasta luego!\n");
+          return;
+        default:
+          showError("Opción inválida. Elige una opción del menú.");
+      }
+
+      await pause();
     }
-
-    await pause();
+  } finally {
+    closeInput();
   }
 }
 
 main().catch((error: unknown) => {
+  closeInput();
+
   if (error instanceof InputClosed) {
     console.log("\n\n  ¡Hasta luego!\n");
     process.exit(0);

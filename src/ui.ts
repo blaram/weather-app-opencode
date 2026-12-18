@@ -16,6 +16,10 @@ export class InputClosed extends Error {
   override name = "InputClosed";
 }
 
+export function closeInput(): void {
+  readline.close();
+}
+
 export function unitSymbol(unit: Unit): string {
   return unit === "celsius" ? "°C" : "°F";
 }
