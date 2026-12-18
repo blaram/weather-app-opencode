@@ -6,8 +6,8 @@
 - [ ] **Tests:** no existen; conviene al menos probar storage y las APIs con mocks.
 - [ ] **Binario:** no esta compilado; y luego revisar que `./weather` guarde datos en `~/.config/weather-cli/`.
 - [ ] **Escalabilidad:** ¿qué tan fácil será expandir con nuevas funcionalidades?
-- [ ] **Carga:** ¿hay estado de carga en las tareas asíncronas?
-- [ ] **Salida:** al salir sigue en la consola y debo hacer ctrl + c para volver al cursor de la terminal.
+- [x] **Carga:** ¿hay estado de carga en las tareas asíncronas?
+- [x] **Salida:** al salir sigue en la consola y debo hacer ctrl + c para volver al cursor de la terminal.
 - [ ] **7 day forecast** agregar la posibilidad de obtener el pronóstico del clima para los próximos 7 días.
 
 ## CheckList adicional de revisión:

@@ -28,7 +28,9 @@ import {
   showError,
   showSuccess,
   showWarning,
+  startSpinner,
   unitSymbol,
+  withSpinner,
 } from "./src/ui.ts";
 
 async function persist(config: Config): Promise<void> {
@@ -48,10 +50,13 @@ function errorMessage(error: unknown): string {
 }
 
 async function fetchAndShow(city: City, unit: Unit): Promise<void> {
-  console.log(`\n  Consultando el clima de ${city.name}...`);
+  console.log("");
 
   try {
-    const temperature = await getTemperature(city, unit);
+    const temperature = await withSpinner(
+      `Consultando el clima de ${city.name}...`,
+      () => getTemperature(city, unit),
+    );
     console.log(
       `\n  ${cityLabel(city)} — ${color.yellow(formatTemperature(temperature, unit))}`,
     );
@@ -81,13 +86,24 @@ async function showAllWeather(config: Config): Promise<void> {
     return;
   }
 
-  console.log(
-    `\n  Consultando el clima de ${config.cities.length} ciudad(es)...`,
-  );
+  console.log("");
+
+  const total = config.cities.length;
+  let completed = 0;
+  const spinner = startSpinner(`Consultando el clima de ${total} ciudad(es)...`);
 
   const results = await Promise.allSettled(
-    config.cities.map((city) => getTemperature(city, config.unit)),
+    config.cities.map((city) =>
+      getTemperature(city, config.unit).finally(() => {
+        completed += 1;
+        spinner.update(
+          `Consultando el clima de ${total} ciudad(es)... (${completed}/${total})`,
+        );
+      }),
+    ),
   );
+
+  spinner.stop();
 
   console.log("");
 
@@ -113,11 +129,13 @@ async function addCityFlow(config: Config): Promise<Config> {
   const name = await ask("\n  Nombre de la ciudad (0 para volver): ");
   if (name === "" || name === "0") return config;
 
-  console.log(`\n  Buscando «${name}»...`);
+  console.log("");
 
   let candidates: City[];
   try {
-    candidates = await searchCities(name);
+    candidates = await withSpinner(`Buscando «${name}»...`, () =>
+      searchCities(name),
+    );
   } catch (error) {
     showError(errorMessage(error));
     return config;

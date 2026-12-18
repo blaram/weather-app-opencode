@@ -132,6 +132,62 @@ export async function selectCity(
   return cities[index - 1] ?? null;
 }
 
+const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+
+function canAnimate(): boolean {
+  return process.stdout.isTTY === true && process.env.TERM !== "dumb";
+}
+
+export interface Spinner {
+  update(message: string): void;
+  stop(): void;
+}
+
+export function startSpinner(message: string): Spinner {
+  if (!canAnimate()) {
+    console.log(`  ${message}`);
+    return {
+      update() {},
+      stop() {},
+    };
+  }
+
+  let current = message;
+  let frame = 0;
+
+  const render = (): void => {
+    const glyph = SPINNER_FRAMES[frame % SPINNER_FRAMES.length] ?? "⠋";
+    process.stdout.write(`\r\x1b[2K  ${color.cyan(glyph)} ${current}`);
+    frame += 1;
+  };
+
+  render();
+  const timer = setInterval(render, 80);
+
+  return {
+    update(nextMessage: string) {
+      current = nextMessage;
+    },
+    stop() {
+      clearInterval(timer);
+      process.stdout.write("\r\x1b[2K");
+    },
+  };
+}
+
+export async function withSpinner<T>(
+  message: string,
+  task: () => Promise<T>,
+): Promise<T> {
+  const spinner = startSpinner(message);
+
+  try {
+    return await task();
+  } finally {
+    spinner.stop();
+  }
+}
+
 export async function pause(): Promise<void> {
   await ask("  Presiona Enter para continuar...");
 }
