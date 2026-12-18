@@ -1,4 +1,5 @@
 import { parseCity, type City, type Unit } from "./config.ts";
+import { AppError } from "./errors.ts";
 
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
@@ -12,7 +13,7 @@ export type ForecastDay = {
   precipitationProbabilityMax: number | null;
 };
 
-export class WeatherError extends Error {
+export class WeatherError extends AppError {
   override name = "WeatherError";
 }
 

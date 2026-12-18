@@ -36,7 +36,8 @@ Notes:
 
 ## Scope notes
 
-- Menu features: current weather for default city, current weather for all saved cities, search/add city, delete city, set default city, 7-day forecast (default city or all cities), settings (°C/°F), exit.
+- Menu features: current weather for default city, current weather for all saved cities, search/add city, delete city, set default city, 7-day forecast (default city or all cities), settings (°C/°F), exit. The main menu is a registry of actions in `src/menu.ts`; adding an option means one entry there (no switch to update).
+- `src/errors.ts` defines `AppError`; `WeatherError` extends it so all user-facing failures keep their Spanish message through `errorMessage()` in `index.ts`.
 - Saved cities and the default city survive restarts: `src/config.ts` writes them to `$XDG_CONFIG_HOME` (default `~/.config`)/`weather-cli/config.json` using an atomic temp-file + rename. Corrupt/unreadable config falls back to defaults with a warning.
 - UI uses colors (cyan menu/prompts, yellow temperatures, green success, red errors) with `NO_COLOR`/`FORCE_COLOR`/non-TTY handling in `src/colors.ts`.
 - Async operations show a spinner in TTY terminals (static message otherwise), including progress when fetching weather/forecast for all cities.

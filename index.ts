@@ -12,17 +12,18 @@ import {
   type Unit,
 } from "./src/config.ts";
 import { color } from "./src/colors.ts";
+import { AppError } from "./src/errors.ts";
 import {
   getForecast,
   getTemperature,
   searchCities,
-  WeatherError,
 } from "./src/weather.ts";
 import {
   ask,
   cityLabel,
   closeInput,
   confirm,
+  forEachCity,
   formatTemperature,
   InputClosed,
   pause,
@@ -30,15 +31,14 @@ import {
   renderCityOptions,
   renderForecast,
   renderForecastMenu,
-  renderMenu,
   selectCity,
   showError,
   showSuccess,
   showWarning,
-  startSpinner,
   unitSymbol,
   withSpinner,
 } from "./src/ui.ts";
+import { defineActions, selectAction } from "./src/menu.ts";
 
 async function persist(config: Config): Promise<void> {
   try {
@@ -51,7 +51,7 @@ async function persist(config: Config): Promise<void> {
 }
 
 function errorMessage(error: unknown): string {
-  if (error instanceof WeatherError) return error.message;
+  if (error instanceof AppError) return error.message;
 
   return "Ocurrió un error inesperado. Intenta de nuevo.";
 }
@@ -94,42 +94,25 @@ async function showAllWeather(config: Config): Promise<void> {
   }
 
   console.log("");
-
-  const total = config.cities.length;
-  let completed = 0;
-  const spinner = startSpinner(`Consultando el clima de ${total} ciudad(es)...`);
-
-  const results = await Promise.allSettled(
-    config.cities.map((city) =>
-      getTemperature(city, config.unit).finally(() => {
-        completed += 1;
-        spinner.update(
-          `Consultando el clima de ${total} ciudad(es)... (${completed}/${total})`,
-        );
-      }),
-    ),
+  const results = await forEachCity(config.cities, "clima", (city) =>
+    getTemperature(city, config.unit),
   );
-
-  spinner.stop();
 
   console.log("");
 
-  results.forEach((result, index) => {
-    const city = config.cities[index];
-    if (!city) return;
+  for (const result of results) {
+    const marker = result.city.id === config.defaultCityId ? " (default)" : "";
 
-    const marker = city.id === config.defaultCityId ? " (default)" : "";
-
-    if (result.status === "fulfilled") {
+    if (result.ok) {
       console.log(
-        `  ${cityLabel(city)}${marker} — ${color.yellow(formatTemperature(result.value, config.unit))}`,
+        `  ${cityLabel(result.city)}${marker} — ${color.yellow(formatTemperature(result.value, config.unit))}`,
       );
     } else {
       console.log(
-        `  ${cityLabel(city)}${marker} — ${color.red(`Error: ${errorMessage(result.reason)}`)}`,
+        `  ${cityLabel(result.city)}${marker} — ${color.red(`Error: ${errorMessage(result.error)}`)}`,
       );
     }
-  });
+  }
 }
 
 async function showForecastForCity(city: City, unit: Unit): Promise<void> {
@@ -168,38 +151,19 @@ async function showAllForecasts(config: Config): Promise<void> {
   }
 
   console.log("");
-
-  const total = config.cities.length;
-  let completed = 0;
-  const spinner = startSpinner(
-    `Consultando el pronóstico de ${total} ciudad(es)...`,
+  const results = await forEachCity(config.cities, "pronóstico", (city) =>
+    getForecast(city, config.unit),
   );
 
-  const results = await Promise.allSettled(
-    config.cities.map((city) =>
-      getForecast(city, config.unit).finally(() => {
-        completed += 1;
-        spinner.update(
-          `Consultando el pronóstico de ${total} ciudad(es)... (${completed}/${total})`,
-        );
-      }),
-    ),
-  );
-
-  spinner.stop();
-
-  results.forEach((result, index) => {
-    const city = config.cities[index];
-    if (!city) return;
-
+  for (const result of results) {
     console.log("");
-    if (result.status === "fulfilled") {
-      console.log(renderForecast(city, result.value, config.unit));
+    if (result.ok) {
+      console.log(renderForecast(result.city, result.value, config.unit));
     } else {
-      console.log(`  ${cityLabel(city)}`);
-      showError(errorMessage(result.reason));
+      console.log(`  ${cityLabel(result.city)}`);
+      showError(errorMessage(result.error));
     }
-  });
+  }
 }
 
 async function forecastFlow(config: Config): Promise<void> {
@@ -356,42 +320,73 @@ async function main(): Promise<void> {
   const { config: loadedConfig, warning } = await loadConfig();
   let config: Config = loadedConfig;
 
+  const mainActions = defineActions([
+    {
+      key: "1",
+      label: "1. Clima de ciudad default",
+      run: async (current) => {
+        await showDefaultWeather(current);
+      },
+    },
+    {
+      key: "2",
+      label: (current) =>
+        `2. Clima de todas las ciudades (${current.cities.length})`,
+      run: async (current) => {
+        await showAllWeather(current);
+      },
+    },
+    {
+      key: "3",
+      label: "3. Buscar y agregar ciudad",
+      run: (current) => addCityFlow(current),
+    },
+    {
+      key: "4",
+      label: "4. Eliminar ciudad",
+      run: (current) => removeCityFlow(current),
+    },
+    {
+      key: "5",
+      label: "5. Establecer ciudad default",
+      run: (current) => setDefaultCityFlow(current),
+    },
+    {
+      key: "6",
+      label: "6. Pronóstico de 7 días",
+      run: async (current) => {
+        await forecastFlow(current);
+      },
+    },
+    {
+      key: "8",
+      label: (current) => `8. Ajustes (${unitSymbol(current.unit)})`,
+      run: (current) => settingsFlow(current),
+    },
+    {
+      key: "9",
+      label: "9. Salir",
+      exit: true,
+      run: async () => {
+        console.log("\n  ¡Hasta luego!\n");
+      },
+    },
+  ]);
+
   console.log("\n  Bienvenido a Weather CLI.");
   if (warning) showWarning(warning);
 
   try {
     while (true) {
-      console.log(`\n${renderMenu(config)}`);
+      const action = await selectAction(
+        mainActions,
+        config,
+        "Opción inválida. Elige una opción del menú.",
+      );
 
-      const option = await ask("  Selecciona una opción: ");
-
-      switch (option) {
-        case "1":
-          await showDefaultWeather(config);
-          break;
-        case "2":
-          await showAllWeather(config);
-          break;
-        case "3":
-          config = await addCityFlow(config);
-          break;
-        case "4":
-          config = await removeCityFlow(config);
-          break;
-        case "5":
-          config = await setDefaultCityFlow(config);
-          break;
-        case "6":
-          await forecastFlow(config);
-          break;
-        case "8":
-          config = await settingsFlow(config);
-          break;
-        case "9":
-          console.log("\n  ¡Hasta luego!\n");
-          return;
-        default:
-          showError("Opción inválida. Elige una opción del menú.");
+      if (action) {
+        config = (await action.run(config)) ?? config;
+        if (action.exit) return;
       }
 
       await pause();

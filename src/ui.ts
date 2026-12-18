@@ -4,8 +4,6 @@ import { color } from "./colors.ts";
 import type { City, Config, Unit } from "./config.ts";
 import type { ForecastDay } from "./weather.ts";
 
-const MENU_WIDTH = 40;
-
 const readline = createInterface({
   input: process.stdin,
   output: process.stdout,
@@ -44,32 +42,6 @@ export function cityLabel(city: City): string {
   }
 
   return parts.join(", ");
-}
-
-export function renderMenu(config: Config): string {
-  const line = color.cyan("═".repeat(MENU_WIDTH));
-  const title = "WEATHER CLI";
-  const leftPadding = Math.floor((MENU_WIDTH - title.length) / 2);
-  const rightPadding = MENU_WIDTH - title.length - leftPadding;
-
-  const options = [
-    "1. Clima de ciudad default",
-    `2. Clima de todas las ciudades (${config.cities.length})`,
-    "3. Buscar y agregar ciudad",
-    "4. Eliminar ciudad",
-    "5. Establecer ciudad default",
-    "6. Pronóstico de 7 días",
-    `8. Ajustes (${unitSymbol(config.unit)})`,
-    "9. Salir",
-  ];
-
-  return [
-    line,
-    `${" ".repeat(leftPadding)}${color.cyan(title)}${" ".repeat(rightPadding)}`,
-    line,
-    ...options.map((option) => `  ${color.cyan(option)}`),
-    line,
-  ].join("\n");
 }
 
 export function renderCityList(config: Config): string {
@@ -188,6 +160,43 @@ export async function withSpinner<T>(
   } finally {
     spinner.stop();
   }
+}
+
+export type CityResult<T> =
+  | { city: City; ok: true; value: T }
+  | { city: City; ok: false; error: unknown };
+
+export async function forEachCity<T>(
+  cities: City[],
+  noun: string,
+  task: (city: City) => Promise<T>,
+): Promise<CityResult<T>[]> {
+  const total = cities.length;
+  let completed = 0;
+  const spinner = startSpinner(`Consultando el ${noun} de ${total} ciudad(es)...`);
+
+  const settled = await Promise.allSettled(
+    cities.map((city) =>
+      task(city).finally(() => {
+        completed += 1;
+        spinner.update(
+          `Consultando el ${noun} de ${total} ciudad(es)... (${completed}/${total})`,
+        );
+      }),
+    ),
+  );
+
+  spinner.stop();
+
+  return settled.map((result, index) => {
+    const city = cities[index] as City;
+
+    if (result.status === "fulfilled") {
+      return { city, ok: true as const, value: result.value };
+    }
+
+    return { city, ok: false as const, error: result.reason };
+  });
 }
 
 export function renderForecastMenu(config: Config): string {
