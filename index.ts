@@ -12,7 +12,12 @@ import {
   type Unit,
 } from "./src/config.ts";
 import { color } from "./src/colors.ts";
-import { getTemperature, searchCities, WeatherError } from "./src/weather.ts";
+import {
+  getForecast,
+  getTemperature,
+  searchCities,
+  WeatherError,
+} from "./src/weather.ts";
 import {
   ask,
   cityLabel,
@@ -23,6 +28,8 @@ import {
   pause,
   renderCityList,
   renderCityOptions,
+  renderForecast,
+  renderForecastMenu,
   renderMenu,
   selectCity,
   showError,
@@ -123,6 +130,95 @@ async function showAllWeather(config: Config): Promise<void> {
       );
     }
   });
+}
+
+async function showForecastForCity(city: City, unit: Unit): Promise<void> {
+  console.log("");
+
+  try {
+    const days = await withSpinner(
+      `Consultando el pronóstico de ${city.name}...`,
+      () => getForecast(city, unit),
+    );
+    console.log(`\n${renderForecast(city, days, unit)}`);
+  } catch (error) {
+    showError(errorMessage(error));
+  }
+}
+
+async function showDefaultForecast(config: Config): Promise<void> {
+  const city = getDefaultCity(config);
+
+  if (!city) {
+    console.log(
+      "\n  No hay una ciudad default. Usa la opción 3 para agregar una.",
+    );
+    return;
+  }
+
+  await showForecastForCity(city, config.unit);
+}
+
+async function showAllForecasts(config: Config): Promise<void> {
+  if (config.cities.length === 0) {
+    console.log(
+      "\n  No tienes ciudades guardadas. Usa la opción 3 para agregar una.",
+    );
+    return;
+  }
+
+  console.log("");
+
+  const total = config.cities.length;
+  let completed = 0;
+  const spinner = startSpinner(
+    `Consultando el pronóstico de ${total} ciudad(es)...`,
+  );
+
+  const results = await Promise.allSettled(
+    config.cities.map((city) =>
+      getForecast(city, config.unit).finally(() => {
+        completed += 1;
+        spinner.update(
+          `Consultando el pronóstico de ${total} ciudad(es)... (${completed}/${total})`,
+        );
+      }),
+    ),
+  );
+
+  spinner.stop();
+
+  results.forEach((result, index) => {
+    const city = config.cities[index];
+    if (!city) return;
+
+    console.log("");
+    if (result.status === "fulfilled") {
+      console.log(renderForecast(city, result.value, config.unit));
+    } else {
+      console.log(`  ${cityLabel(city)}`);
+      showError(errorMessage(result.reason));
+    }
+  });
+}
+
+async function forecastFlow(config: Config): Promise<void> {
+  console.log(renderForecastMenu(config));
+  const option = await ask("  Selecciona una opción: ");
+
+  switch (option) {
+    case "1":
+      await showDefaultForecast(config);
+      return;
+    case "2":
+      await showAllForecasts(config);
+      return;
+    case "0":
+    case "":
+      return;
+    default:
+      showError("Opción inválida.");
+  }
 }
 
 async function addCityFlow(config: Config): Promise<Config> {
@@ -284,6 +380,9 @@ async function main(): Promise<void> {
           break;
         case "5":
           config = await setDefaultCityFlow(config);
+          break;
+        case "6":
+          await forecastFlow(config);
           break;
         case "8":
           config = await settingsFlow(config);

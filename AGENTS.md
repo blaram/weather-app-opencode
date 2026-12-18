@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Weather CLI with a Spanish-language UI, built with Bun and OpenMeteo. The app is implemented and working: interactive menu, saved cities, and persistence. `README.md` is the product spec (menu layout, options, API examples).
+Weather CLI with a Spanish-language UI, built with Bun and OpenMeteo. The app is implemented and working: interactive menu, saved cities, current weather, 7-day forecast, and persistence. `README.md` is the product spec (menu layout, options, API examples).
 
 ## Commands
 
@@ -21,14 +21,23 @@ Use Bun only: no `npm`/`npx`/`node`/`ts-node`/`jest`/`vitest`. `bun-instructions
 
 ## Weather API
 
-Two sequential calls, per `README.md`:
+Sequential calls, per `README.md`:
 
-1. Geocode the city: `https://geocoding-api.open-meteo.com/v1/search?name=<city>&count=1&language=es&format=json`
-2. Fetch weather with the returned `latitude`/`longitude`: `https://api.open-meteo.com/v1/forecast?latitude=<lat>&longitude=<lon>&current=temperature_2m`
+1. Geocode the city: `https://geocoding-api.open-meteo.com/v1/search?name=<city>&count=5&language=es&format=json`
+2. Current weather for the selected `latitude`/`longitude`: `https://api.open-meteo.com/v1/forecast?latitude=<lat>&longitude=<lon>&current=temperature_2m`
+3. 7-day forecast: `https://api.open-meteo.com/v1/forecast?latitude=<lat>&longitude=<lon>&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7&timezone=auto`
 
-A failed geocode comes back with no/empty `results`, not an HTTP error — handle that case explicitly.
+Notes:
+
+- Geocoding can return multiple results; the UI lets the user pick one. Duplicate IDs are filtered out, and coordinates are shown when labels collide.
+- A failed geocode comes back with no/empty `results`, not an HTTP error — handle that case explicitly.
+- When the configured unit is Fahrenheit, add `temperature_unit=fahrenheit` to forecast requests.
+- API/network failures are surfaced as `WeatherError` with Spanish messages (connection issues, non-OK HTTP responses, invalid JSON, missing/invalid data).
 
 ## Scope notes
 
-- Menu features: current city weather, weather for all saved cities, search/add city, delete city, set default city, settings (units, °C), exit.
-- Saved cities and the default city survive restarts: `src/config.ts` writes them to `$XDG_CONFIG_HOME` (default `~/.config`)/`weather-cli/config.json` using an atomic temp-file + rename.
+- Menu features: current weather for default city, current weather for all saved cities, search/add city, delete city, set default city, 7-day forecast (default city or all cities), settings (°C/°F), exit.
+- Saved cities and the default city survive restarts: `src/config.ts` writes them to `$XDG_CONFIG_HOME` (default `~/.config`)/`weather-cli/config.json` using an atomic temp-file + rename. Corrupt/unreadable config falls back to defaults with a warning.
+- UI uses colors (cyan menu/prompts, yellow temperatures, green success, red errors) with `NO_COLOR`/`FORCE_COLOR`/non-TTY handling in `src/colors.ts`.
+- Async operations show a spinner in TTY terminals (static message otherwise), including progress when fetching weather/forecast for all cities.
+- Input is closed cleanly on exit/EOF (`InputClosed`) to avoid leaving the terminal hanging.
