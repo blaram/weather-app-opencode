@@ -8,8 +8,8 @@ Weather CLI with a Spanish-language UI, built with Bun and OpenMeteo. The app is
 - Run: `bun run start` (or `bun run src/index.ts`)
 - Dev: `bun run dev` (`bun run src/index.ts --watch`)
 - Typecheck: `bun check` (or `bun run check`) — uses `tsconfig.json` (Bun's built-in checker, not `tsc --noEmit`)
-- Tests: `bun test` (no test files exist yet)
-- Standalone binary: `bun run build` → `./weather` (already compiled at the repo root); manual equivalent is `bun build --compile src/index.ts --outfile weather`
+- Tests: `bun run test` (or `bun test tests`) — suite in `tests/` using `bun:test`, no network calls (fetch is mocked; CLI e2e uses a preload stub)
+- Standalone binary: `bun run build` → runs `bun run test` first and only compiles `./weather` if tests pass. The gate lives in the `build` script; the manual `bun build --compile src/index.ts --outfile weather` bypasses it.
 
 Use Bun only: no `npm`/`npx`/`node`/`ts-node`/`jest`/`vitest`. `bun-instructions.md` holds the full Bun defaults (native APIs, `bun:test`, etc.); follow it.
 
@@ -17,7 +17,7 @@ Use Bun only: no `npm`/`npx`/`node`/`ts-node`/`jest`/`vitest`. `bun-instructions
 
 - User-facing strings and prompts stay in Spanish, matching the menu mockup in `README.md`.
 - `tsconfig.json` is strict with `noUncheckedIndexedAccess` and `verbatimModuleSyntax`; relative imports may include `.ts` extensions (`allowImportingTsExtensions`, `noEmit`).
-- No linter, formatter, or CI config exists; there is only a `build` script. Don't claim otherwise or add tooling unless asked.
+- No linter, formatter, or CI config exists; the package scripts are `start`, `dev`, `test`, `check`, and `build`. Don't claim otherwise or add tooling unless asked.
 
 ## Weather API
 

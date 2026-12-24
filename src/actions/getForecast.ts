@@ -11,6 +11,7 @@ import { cityLabel, renderForecast } from "../utils/format.ts";
 
 async function showForecastForCity(city: City, unit: Unit): Promise<void> {
   console.log("");
+  console.log(`Consultando el pronóstico de ${city.name}...`);
 
   try {
     const days = await withSpinner(
@@ -45,6 +46,9 @@ async function showAllForecasts(config: Config): Promise<void> {
   }
 
   console.log("");
+  console.log(
+    `Consultando el pronóstico de ${config.cities.length} ciudad(es)...`,
+  );
   const results = await forEachCity(config.cities, "pronóstico", (city) =>
     getForecast(city, config.unit),
   );

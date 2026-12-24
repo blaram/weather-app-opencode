@@ -10,6 +10,7 @@ import { cityLabel, formatTemperature } from "../utils/format.ts";
 
 async function fetchAndShow(city: City, unit: Unit): Promise<void> {
   console.log("");
+  console.log(`Consultando el clima de ${city.name}...`);
 
   try {
     const temperature = await withSpinner(
@@ -46,6 +47,9 @@ export async function showAllWeather(config: Config): Promise<void> {
   }
 
   console.log("");
+  console.log(
+    `Consultando el clima de ${config.cities.length} ciudad(es)...`,
+  );
   const results = await forEachCity(config.cities, "clima", (city) =>
     getTemperature(city, config.unit),
   );
