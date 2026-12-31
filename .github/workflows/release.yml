@@ -1,0 +1,74 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Leer versión desde package.json
+        id: version
+        run: |
+          VERSION=$(bun -e "const p = await Bun.file('package.json').json(); if (!p.version) { console.error('Falta el campo version en package.json'); process.exit(1); } console.log(p.version)")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Comprobar si el tag ya existe
+        id: check
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "El tag ${TAG} ya existe; se omite el release."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Instalar dependencias
+        if: steps.check.outputs.exists == 'false'
+        run: bun install --frozen-lockfile
+
+      - name: Ejecutar tests
+        if: steps.check.outputs.exists == 'false'
+        run: bun run test
+
+      - name: Compilar binarios (Linux, macOS, Windows)
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          mkdir -p dist
+          bun build --compile --target=bun-linux-x64 src/index.ts --outfile dist/weather-linux-x64
+          bun build --compile --target=bun-linux-arm64 src/index.ts --outfile dist/weather-linux-arm64
+          bun build --compile --target=bun-darwin-x64 src/index.ts --outfile dist/weather-darwin-x64
+          bun build --compile --target=bun-darwin-arm64 src/index.ts --outfile dist/weather-darwin-arm64
+          bun build --compile --target=bun-windows-x64 src/index.ts --outfile dist/weather-windows-x64.exe
+
+      - name: Crear tag y release con binarios
+        if: steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --generate-notes \
+            dist/*
